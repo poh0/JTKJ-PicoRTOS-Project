@@ -4,6 +4,8 @@
 
 #include "morse.h"
 #include "display.h"
+
+#define MANUAL_SHOW_OLED
 #include "tkjhat/sdk.h"
 #include "ringbuffer.h"
 
@@ -115,6 +117,8 @@ void display_task(void *arg){
 
                 rb_to_string(&rx_letter_buf, text, sizeof(text));
                 write_text_xy(0, 6 * PIXELS_PER_LINE, text); //6th row: write ringbuffer
+
+                show_display();
                 xSemaphoreGive(i2c_mutex);
             }
         }

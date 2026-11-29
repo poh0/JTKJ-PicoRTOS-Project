@@ -948,6 +948,8 @@ void clear_display(void);
  */
 void stop_display(void);
 
+void show_display();
+
 /**
  * @example display_minimal.c
  * @brief Minimal example of using the SSD1306 OLED display.

@@ -344,6 +344,9 @@ int get_microphone_samples(int16_t* buffer, size_t samples) {
     ssd1306_clear(&disp);
 }
 
+void show_display() {
+    ssd1306_show(&disp);
+}
 
 void write_text_xy(int16_t x0, int16_t y0, const char *text) {
     if (!text) return;
@@ -355,7 +358,9 @@ void write_text_xy(int16_t x0, int16_t y0, const char *text) {
     const uint8_t scale = 1; //Default font scale is 1
 
     ssd1306_draw_string(&disp, (uint32_t)x0, (uint32_t)y0, scale, text);
+#ifndef MANUAL_SHOW_OLED
     ssd1306_show(&disp);
+#endif
 
     // Delay for 800 milliseconds
     //sleep_ms(800);
@@ -369,7 +374,9 @@ void write_text(const char *text) {
     ssd1306_draw_string(&disp, 8, 24, 2, text);
 
     // Update the display
+#ifndef MANUAL_SHOW_OLED
     ssd1306_show(&disp);
+#endif
 
     // Delay for 800 milliseconds
     //sleep_ms(10);
@@ -497,7 +504,9 @@ void clear_display() {
     // Clear the display
     ssd1306_clear(&disp);
     // Update the display
+#ifndef MANUAL_SHOW_OLED
     ssd1306_show(&disp);
+#endif
 }
 
 void stop_display() {

@@ -19,7 +19,6 @@
 
 #include "melodies.h"
 #include "imu.h"
-//#include "sound.h"
 #include "gesture.h"
 #include "display.h"
 
@@ -177,6 +176,7 @@ static void morse_task(void *arg) {
                 display_data_t dp = { DISPLAY_CMD_RESET };
                 xQueueSend(display_queue, &dp, 0);
 
+                stop_imu();
                 program_state = STATE_IDLE;
                 break;
 
@@ -184,6 +184,7 @@ static void morse_task(void *arg) {
                 if (btn_pressed) {
                     xQueueReset(imu_queue);
                     xQueueReset(gesture_queue);
+                    start_imu();
                     program_state = STATE_RECORDING;
                 }
                 else {
@@ -233,15 +234,12 @@ void buzzer_task(void *arg) {
         if (xQueueReceive(sound_queue, &event, portMAX_DELAY) == pdTRUE) {
             switch (event) {
                 case SOUND_DOT:
-                    //play_note(&dot);
                     buzzer_tone_async(dot.freq_hz, dot.duration_ms);
                     break;
                 case SOUND_DASH:
-                    //play_note(&line);
                     buzzer_tone_async(line.freq_hz, line.duration_ms);
                     break;
                 case SOUND_SONG_SIK_HYMN:
-                    //play_song(sik_hymn);
                     buzzer_play_melody_async(sik_hymn, sik_hymn_length);
                     break;
             }
@@ -264,14 +262,12 @@ int main() {
     init_hat_sdk();
     sleep_ms(300); //Wait some time so initialization of USB and hat is done.
 
-    //init_buzzer();
-
     init_sw1();
     gpio_set_irq_enabled_with_callback(BUTTON1, GPIO_IRQ_EDGE_FALL | GPIO_IRQ_EDGE_RISE, true, btn_fxn);
 
     init_red_led();
 
-    init_imu();
+    init_ICM42670();
     start_imu();
 
     init_display();
