@@ -16,9 +16,6 @@ void display_task(void *arg){
     QueueHandle_t *display_queue = (QueueHandle_t *)arg;
     display_data_t d;
 
-    uint8_t tx_len = 0;
-    uint8_t rx_len = 0;
-
     uint8_t cx = 0;
     uint8_t cy = 0;
 
@@ -106,18 +103,18 @@ void display_task(void *arg){
                 //write morse and letter arrays in different heights
                 clear_display();
 
-                write_text_xy(cx, PIXELS_PER_LINE, morse_tx_array);
+                write_text_xy(0, PIXELS_PER_LINE, morse_tx_array);
 
                 char text[BUF_SIZE + 1];
+
+                rb_to_string(&tx_letter_buf, text, sizeof(text));
+                write_text_xy(0, 2*PIXELS_PER_LINE, text); //2nd row: write ringbuffer
 
                 write_text_xy(0, 4 * PIXELS_PER_LINE, "Recieved: ");
                 write_text_xy(0, 5 * PIXELS_PER_LINE, morse_rx_array);
 
-                rb_to_string(&tx_letter_buf, text, sizeof(text));
-                write_text_xy(cx, 2*PIXELS_PER_LINE, text); //2nd row: write ringbuffer
-
                 rb_to_string(&rx_letter_buf, text, sizeof(text));
-                write_text_xy(cx, 6 * PIXELS_PER_LINE, text); //6th row: write ringbuffer
+                write_text_xy(0, 6 * PIXELS_PER_LINE, text); //6th row: write ringbuffer
                 xSemaphoreGive(i2c_mutex);
             }
         }
