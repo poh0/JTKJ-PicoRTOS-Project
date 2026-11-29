@@ -1,6 +1,6 @@
 // This library provides functions to initialize and use NON-BLOCKING buzzer functions using hardware PWM features that RP2040 has
 // by gemini, prompt "go through the basics of implementing non blocking buzzer functions", some small edits made
-// After first version, functions have been modified to use a more precise timer and be interrupt safe using critical sections
+// After first version, functions have been modified to use a more precise timer and be interrupt safe using critical sections using gemini AI
 
 //comments added with prompt "add extensive comments"
 /**
@@ -115,7 +115,7 @@ static void buzzer_clear_done_sem(void) {
     if (buzzer_done_sem == NULL) {
         return;
     }
-
+    
     if (buzzer_in_isr()) {
         BaseType_t woken = pdFALSE;
         xSemaphoreTakeFromISR(buzzer_done_sem, &woken);

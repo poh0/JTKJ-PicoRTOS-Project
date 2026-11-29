@@ -1,5 +1,5 @@
 //header files by gemini AI, prompt "create a corresponding header file (buzzer.h)", small edits made
-//after updating the c file, header was also updated to match c file content.
+//after updating the c file, header was also updated to match c file content using gemini AI.
 
 /**
  * @file buzzer.h
