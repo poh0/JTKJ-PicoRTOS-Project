@@ -24,7 +24,7 @@ typedef enum {
     STATE_MOVING_IN        // started rotating the device inwards
 } gesture_state_t;
 
-//whole task needs some rewriting and cleanup and comments
+//Whole task has been debugged with gemini AI, prompt given was "point out any big logic issues or mistakes" along with the code. 
 void gesture_process_task(void *arg){
     //as we need access to 2 queues (consume imu que and produce to gesture que), pass a struct as pointer that includes the queue handles
     gesture_task_config_t *cfg = (gesture_task_config_t *)arg;
