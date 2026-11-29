@@ -12,7 +12,7 @@
 #define START_GESTURE_THRESHOLD 150     //deg/s
 #define REVERSE_THRESHOLD 10            //deg/s
 #define GESTURE_TIMEOUT_THRESHOLD 500   //ms
-#define DELAY_BETWEEN_GESTURES 100      //ms
+#define DELAY_BETWEEN_GESTURES 80      //ms
 #define REGISTER_SPACE_DELAY 500        //ms
 #define MIN_GESTURE_LENGTH_MS 50       //ms
 #define MIN_RETURN_ANGLE_THRESHOLD 25000//deg/s * ms (25 degrees of tolerance)
