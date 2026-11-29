@@ -1,29 +1,19 @@
-//header files by gemini AI, prompt "create a corresponding header file (buzzer.h)", small edits made
-//after updating the c file, header was also updated to match c file content using gemini AI.
-
 /**
  * @file buzzer.h
- * @brief Non-blocking passive piezo buzzer driver API for the TKJHAT (RP2040 + FreeRTOS).
+ * @brief Non-blocking passive piezo buzzer driver API for the TKJHAT (RP2040).
  *
  * Uses RP2040 hardware PWM for tone generation and 64-bit hardware timer alarms
  * (`pico/time.h`) for microsecond-accurate, jitter-free note timing and inter-note
- * articulation gaps. All playback functions return immediately without blocking
- * the calling FreeRTOS task.
+ * articulation gaps. Works in both bare-metal Pico SDK and FreeRTOS applications.
+ * All playback functions return immediately without blocking the caller.
  */
 
 #ifndef TKJHAT_BUZZER_H
 #define TKJHAT_BUZZER_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-
-/**
- * @brief Default silent articulation gap (in milliseconds) inserted at the end of
- *        each audible melody note so consecutive notes of equal pitch remain distinct.
- */
-#ifndef DELAY_BETWEEN_NOTES
-#define DELAY_BETWEEN_NOTES 10U
-#endif
 
 /**
  * @brief Helper macro to compute the number of elements in a static melody array.
@@ -110,41 +100,64 @@ typedef struct {
 } buzzer_note_t;
 
 /**
- * @brief Initialize the buzzer GPIO for hardware PWM output and create its sync semaphore.
+ * @brief Initialize the TKJHAT buzzer GPIO (`BUZZER_PIN` / GPIO 17) for hardware PWM output.
  *
  * Configures the PWM slice clock divider to 1 MHz so the 16-bit counter covers
- * frequencies from 16 Hz upward. Call once after `init_hat_sdk()` and before
- * triggering playback. On the TKJHAT board, the piezo buzzer is wired to GPIO 17.
+ * frequencies from 16 Hz upward. Safe to call repeatedly (stops active playback
+ * before reconfiguring).
  *
- * @param pin RP2040 GPIO pin connected to the buzzer (e.g., `BUZZER_PIN` / `17`).
+ * @warning Do not mix with the legacy blocking `init_buzzer()` / `buzzer_play_tone()`
+ *          API in `tkjhat/sdk.h`, which reconfigures `BUZZER_PIN` as a plain GPIO output.
  */
-void buzzer_init(int pin);
+void buzzer_init(void);
 
 /**
- * @brief Immediately silence the buzzer, cancel active hardware alarms, and unblock waiters.
- *
- * Safe to call from both FreeRTOS tasks and hardware interrupt handlers (ISRs).
+ * @brief Stop playback, disable PWM output, and release `BUZZER_PIN`.
  */
-void buzzer_stop(void);
+void buzzer_deinit(void);
 
 /**
- * @brief Play a single tone asynchronously without blocking the calling context.
+ * @brief Set the buzzer output volume.
+ *
+ * Maps 0–100% volume to a 0–50% PWM duty cycle. Safe to call before or after
+ * `buzzer_init()`, and takes effect immediately if a tone is currently sounding.
+ *
+ * @param percent Volume level from `0` (mute) to `100` (maximum loudness).
+ */
+void buzzer_set_volume(uint8_t percent);
+
+/**
+ * @brief Set the trailing silent articulation gap inserted after audible notes.
+ *
+ * Defaults to `10` ms. Set to `0` for legato playback with no inter-note silence.
+ * Safe to call before or after `buzzer_init()`.
+ *
+ * @param gap_ms Trailing silence duration in milliseconds for notes longer than `gap_ms`.
+ */
+void buzzer_set_note_gap(uint16_t gap_ms);
+
+/**
+ * @brief Play a single tone or rest asynchronously without blocking the caller.
  *
  * Cancels any active tone or melody before starting. Frequencies below 16 Hz
- * produce silence for the specified duration. Safe to call from tasks or ISRs.
+ * (including `NOTE_REST`) or above 20000 Hz produce silence for @p duration_ms.
+ * Audible tones longer than the configured note gap include the trailing silent gap
+ * while keeping total duration equal to @p duration_ms. Safe to call from tasks or ISRs.
  *
- * @param freq_hz     Tone frequency in Hz (16 Hz to ~20 kHz, or `NOTE_REST` / 0 for silence).
- * @param duration_ms Duration in milliseconds before automatically turning off.
+ * @param freq_hz     Tone frequency in Hz (16..20000 Hz, or `NOTE_REST` / 0 for silence).
+ * @param duration_ms Total duration in milliseconds.
+ * @return `true` if playback started, `false` if uninitialized, @p duration_ms is 0,
+ *         @p freq_hz is `NOTE_END`, or no hardware alarm slot is available.
  */
-void buzzer_tone_async(uint32_t freq_hz, uint32_t duration_ms);
+bool buzzer_tone(uint16_t freq_hz, uint16_t duration_ms);
 
 /**
  * @brief Play a sequence of notes asynchronously in the background.
  *
- * Each audible note longer than @ref DELAY_BETWEEN_NOTES is automatically split into
+ * Each audible note longer than the configured note gap is automatically split into
  * an active tone phase followed by a trailing silent gap while preserving exact total
- * note timing. Playback stops when @p count elements are played or @ref NOTE_END is reached.
- * Safe to call from tasks or ISRs.
+ * note timing. Playback stops when @p count elements are played or @ref NOTE_END is
+ * reached; zero-duration entries are skipped. Safe to call from tasks or ISRs.
  *
  * @warning The @p notes pointer is read asynchronously from hardware timer interrupts across
  *          note transitions. Pass only persistent (`static` or `const`) arrays—never
@@ -152,27 +165,32 @@ void buzzer_tone_async(uint32_t freq_hz, uint32_t duration_ms);
  *
  * @param notes Pointer to a persistent array of @ref buzzer_note_t elements.
  * @param count Number of elements in the @p notes array (use @ref BUZZER_MELODY_LEN).
+ * @return `true` if playback started, `false` if uninitialized, @p notes is empty or has
+ *         no playable entries, or no hardware alarm slot is available.
  */
-void buzzer_play_melody_async(const buzzer_note_t *notes, size_t count);
+bool buzzer_play_melody(const buzzer_note_t *notes, size_t count);
 
 /**
- * @brief Set the buzzer output volume.
+ * @brief Immediately silence the buzzer, cancel active hardware alarms, and unblock waiters.
  *
- * Maps 0–100% volume to a 0–50% PWM duty cycle. Takes effect immediately if a tone
- * is currently sounding.
- *
- * @param volume_percent Volume level from `0` (mute) to `100` (maximum loudness).
+ * Safe to call from both task/main context and hardware interrupt handlers (ISRs).
  */
-void buzzer_set_volume(uint8_t volume_percent);
+void buzzer_stop(void);
 
 /**
- * @brief Block the calling FreeRTOS task until the active tone or melody completes.
+ * @brief Check whether a tone or melody is currently playing.
  *
- * Puts the calling task into the FreeRTOS Blocked state (0% CPU usage) until the
- * hardware timer finishes playback or `buzzer_stop()` is called. Useful inside a
- * dedicated audio consumer task draining a sound command queue.
+ * @return `true` while asynchronous playback is active, `false` when idle.
+ */
+bool buzzer_is_playing(void);
+
+/**
+ * @brief Block the calling context until the active tone or melody completes.
  *
- * @warning Must only be called from a FreeRTOS task context—never from an ISR.
+ * Returns immediately if nothing is currently playing (never deadlocks when idle).
+ * Works in both FreeRTOS tasks and bare-metal main loops.
+ *
+ * @warning Must not be called from an ISR.
  */
 void buzzer_wait_done(void);
 

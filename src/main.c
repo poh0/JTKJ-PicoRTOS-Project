@@ -225,20 +225,20 @@ static void imu_task(void *arg){
 void buzzer_task(void *arg) {
 
     sound_event_t event;
-    buzzer_init(BUZZER_PIN);
+    buzzer_init();
     buzzer_set_volume(1);
 
     while (1) {
         if (xQueueReceive(sound_queue, &event, portMAX_DELAY) == pdTRUE) {
             switch (event) {
                 case SOUND_DOT:
-                    buzzer_tone_async(dot.freq_hz, dot.duration_ms);
+                    buzzer_tone(dot.freq_hz, dot.duration_ms);
                     break;
                 case SOUND_DASH:
-                    buzzer_tone_async(line.freq_hz, line.duration_ms);
+                    buzzer_tone(line.freq_hz, line.duration_ms);
                     break;
                 case SOUND_SONG_SIK_HYMN:
-                    buzzer_play_melody_async(sik_hymn, sik_hymn_length);
+                    buzzer_play_melody(sik_hymn, sik_hymn_length);
                     break;
             }
             //because using non-blocking implementation, wait until done with last item to consume next
