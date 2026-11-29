@@ -8,8 +8,12 @@
 // AI suggested to use a command enum, I modified it a bit
 typedef enum {
     DISPLAY_CMD_SYMBOL_TX,
+    DISPLAY_CMD_RESET_TX,
     DISPLAY_CMD_SYMBOL_RX,
-    DISPLAY_CMD_RESET
+    DISPLAY_CMD_CHAR_END_RX,
+    DISPLAY_CMD_WORD_SPACE_RX,
+    DISPLAY_CMD_END_RX,
+    DISPLAY_CMD_RESET_RX
 } display_cmd_t;
 
 typedef struct {

@@ -1,5 +1,6 @@
 #include "gesture.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <tusb.h>
@@ -14,6 +15,7 @@
 #define GESTURE_TIMEOUT_THRESHOLD 500   //ms
 #define DELAY_BETWEEN_GESTURES 80      //ms
 #define REGISTER_SPACE_DELAY 500        //ms
+#define REGISTER_WORD_SPACE_DELAY 1500  //ms
 #define MIN_GESTURE_LENGTH_MS 50       //ms
 #define MIN_RETURN_ANGLE_THRESHOLD 25000//deg/s * ms (25 degrees of tolerance)
 #define TIME_BETWEEN_SAMPLES 10         //ms
@@ -35,6 +37,7 @@ void gesture_process_task(void *arg){
     dir_t dir;                          //keeps track of the current direction
 
     gest_t last_gest = GEST_PAUSE;      //last logged gesture
+    bool word_space_sent = true;
     gesture_state_t gesture_state = STATE_MOVING_IDLE;
 
     uint32_t last_gesture_logged = 0;   //timestamp of last gesture logged   
@@ -78,6 +81,10 @@ void gesture_process_task(void *arg){
                         if(last_gest != GEST_PAUSE){
                             last_gest = GEST_PAUSE;
                             xQueueSend(gesture_queue, &last_gest, 0); 
+                        }
+                        else if(cur_time - last_gesture_logged > REGISTER_WORD_SPACE_DELAY && !word_space_sent){
+                            word_space_sent = true;
+                            xQueueSend(gesture_queue, &last_gest, 0);
                         }
                     }
 
@@ -124,6 +131,7 @@ void gesture_process_task(void *arg){
                     else if (abs(gy) < NO_MOVEMENT_THRESHOLD && abs(int_angle) <= MIN_RETURN_ANGLE_THRESHOLD && cur_time - gesture_start_time >= MIN_GESTURE_LENGTH_MS){
                         last_gest = dir;
                         last_gesture_logged = cur_time;
+                        word_space_sent = false;
                         gesture_state = STATE_MOVING_IDLE;
                         
                         //send the direction to gesture queue

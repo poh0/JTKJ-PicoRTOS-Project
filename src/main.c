@@ -55,28 +55,53 @@ static TimerHandle_t btn_debounce_timer;
 
 
 void tud_cdc_rx_cb(uint8_t itf) {
+    static uint8_t rx_space_count = 0;
+    static bool rx_msg_done = false;
     char rx_buf[CFG_TUD_CDC_RX_BUFSIZE];
-    uint32_t rx_len = 0;
-    rx_len = tud_cdc_n_read(itf, rx_buf, sizeof(rx_buf));
+    uint32_t rx_len = tud_cdc_n_read(itf, rx_buf, sizeof(rx_buf));
 
     // Only process Morse on CDC1 (still read CDC0 above so its buffer doesn't stall)
     if (itf == CDC_ITF_TX && rx_len > 0) {
         for (uint32_t i = 0; i < rx_len; i++) {
             char c = rx_buf[i];
 
-            // send our received char to display
-            display_data_t dp = { DISPLAY_CMD_SYMBOL_RX, c };
-            xQueueSend(display_queue, &dp, 0);
+            if (c == '.' || c == '-') {
+                if (rx_msg_done) {
+                    display_data_t rst = { DISPLAY_CMD_RESET_RX, 0 };
+                    xQueueSend(display_queue, &rst, 0);
+                    rx_msg_done = false;
+                    rx_space_count = 0;
+                } else if (rx_space_count >= 2) {
+                    display_data_t ws = { DISPLAY_CMD_WORD_SPACE_RX, 0 };
+                    xQueueSend(display_queue, &ws, 0);
+                    rx_space_count = 0;
+                } else {
+                    rx_space_count = 0;
+                }
 
-            // if we are recording, do not play any sounds.
-            if (program_state == STATE_RECORDING) continue;
+                display_data_t dp = { DISPLAY_CMD_SYMBOL_RX, c };
+                xQueueSend(display_queue, &dp, 0);
 
-            if (c == '.') {
-                sound_event_t snd = SOUND_DOT;
-                xQueueSend(sound_queue, &snd, 0);
-            } else if (c == '-') {
-                sound_event_t snd = SOUND_DASH;
-                xQueueSend(sound_queue, &snd, 0);
+                // if we are recording, do not play any sounds.
+                if (program_state != STATE_RECORDING) {
+                    sound_event_t snd = (c == '.') ? SOUND_DOT : SOUND_DASH;
+                    xQueueSend(sound_queue, &snd, 0);
+                }
+            } else if (c == ' ') {
+                if (!rx_msg_done) {
+                    if (rx_space_count == 0) {
+                        display_data_t ce = { DISPLAY_CMD_CHAR_END_RX, 0 };
+                        xQueueSend(display_queue, &ce, 0);
+                    }
+                    if (rx_space_count < 2) {
+                        rx_space_count++;
+                    }
+                }
+            } else if (c == '\n') {
+                display_data_t end = { DISPLAY_CMD_END_RX, 0 };
+                xQueueSend(display_queue, &end, 0);
+                rx_space_count = 0;
+                rx_msg_done = true;
             }
         }
     }
@@ -151,16 +176,26 @@ static void morse_task(void *arg) {
 
             case STATE_SENDING:
 
-                // if something to send, send it here
-                if (index > 0 && tud_cdc_n_connected(CDC_ITF_TX)) {
-                    tud_cdc_n_write(CDC_ITF_TX, buf, index);
-                    tud_cdc_n_write(CDC_ITF_TX, "\n", 1);
-                    tud_cdc_n_write_flush(CDC_ITF_TX);
+                // Trim trailing spaces so the wire message always ends with exactly "  \n"
+                while (index > 0 && buf[index - 1] == ' ') {
+                    index--;
+                }
 
-                    // blink red led once to indicate sending (should bring +0.5pts)
-                    set_red_led_status(true);
-                    vTaskDelay(pdMS_TO_TICKS(150));
-                    set_red_led_status(false);
+                // if something to send, send it here
+                if (index > 0) {
+                    if (tud_cdc_n_connected(CDC_ITF_TX)) {
+                        tud_cdc_n_write(CDC_ITF_TX, buf, index);
+                        tud_cdc_n_write(CDC_ITF_TX, "  \n", 3);
+                        tud_cdc_n_write_flush(CDC_ITF_TX);
+
+                        // blink red led once to indicate sending (should bring +0.5pts)
+                        set_red_led_status(true);
+                        vTaskDelay(pdMS_TO_TICKS(150));
+                        set_red_led_status(false);
+                    }
+
+                    display_data_t dp = { DISPLAY_CMD_RESET_TX, 0 };
+                    xQueueSend(display_queue, &dp, 0);
                 }
                 
                 // state_sending is only entered from previous state_recording,
@@ -170,11 +205,8 @@ static void morse_task(void *arg) {
                 // (which might be the case if state changed while a gesture was being processed)
                 xQueueReset(gesture_queue);
 
-                // reset display-related stuff
                 index = 0;
                 buf[0] = '\0';
-                display_data_t dp = { DISPLAY_CMD_RESET };
-                xQueueSend(display_queue, &dp, 0);
 
                 program_state = STATE_IDLE;
                 break;
