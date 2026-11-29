@@ -11,10 +11,6 @@
 #include "tkjhat/sdk.h"
 #include "tkjhat/buzzer.h"
 
-#ifndef BUZZER_PIN
-#define BUZZER_PIN 17
-#endif
-
 // Persistent melody array using the note_freq_t and note_length_t enums
 static const buzzer_note_t demo_melody[] = {
     { NOTE_E5,   LEN_EIGHTH },
@@ -54,6 +50,7 @@ static void display_task(void *arg) {
         char buf[12];
         sprintf(buf, "%d", counter++);
         write_text(buf);
+        show_display();
         vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
@@ -61,30 +58,33 @@ static void display_task(void *arg) {
 static void buzzer_task(void *arg) {
     (void)arg;
 
-    // Initialize the non-blocking PWM + FreeRTOS timer buzzer driver
-    buzzer_init(BUZZER_PIN);
+    // Initialize the non-blocking PWM + hardware timer buzzer driver
+    buzzer_init();
     buzzer_set_volume(2);
-    printf("Initializing non-blocking buzzer on GPIO at 2% volume %d\n", BUZZER_PIN);
+    printf("Initializing non-blocking buzzer on GPIO %d at 2%% volume\n", BUZZER_PIN);
 
-    // 1. Play a single asynchronous startup tone (returns immediately)
-    buzzer_tone_async(NOTE_A5, LEN_EIGHTH);
+    // 1. Play a single asynchronous startup tone and wait for completion
+    buzzer_tone(NOTE_A5, LEN_EIGHTH);
     printf("Startup tone triggered (non-blocking)\n");
-    vTaskDelay(pdMS_TO_TICKS(1500));
+    buzzer_wait_done();
+    vTaskDelay(pdMS_TO_TICKS(1200));
 
-    const size_t melody_len = sizeof(demo_melody) / sizeof(demo_melody[0]);
+    const size_t melody_len = BUZZER_MELODY_LEN(demo_melody);
 
     while (1) {
         // 2. Play the full melody in the background while LED and OLED tasks continue running
         printf("Playing full melody asynchronously...\n");
-        buzzer_play_melody_async(demo_melody, melody_len);
-        vTaskDelay(pdMS_TO_TICKS(4500));
+        buzzer_play_melody(demo_melody, melody_len);
+        buzzer_wait_done();
+        vTaskDelay(pdMS_TO_TICKS(1000));
 
         // 3. Demonstrate interrupting playback mid-melody with buzzer_stop()
         printf("Starting melody again and stopping early after 1 second...\n");
-        buzzer_play_melody_async(demo_melody, melody_len);
+        buzzer_play_melody(demo_melody, melody_len);
         vTaskDelay(pdMS_TO_TICKS(1000));
+        printf("Still playing before stop: %s\n", buzzer_is_playing() ? "yes" : "no");
         buzzer_stop();
-        printf("Buzzer stopped.\n");
+        printf("Buzzer stopped (playing=%s).\n", buzzer_is_playing() ? "yes" : "no");
 
         vTaskDelay(pdMS_TO_TICKS(2500));
     }
