@@ -5,7 +5,6 @@
 #include "morse.h"
 #include "display.h"
 
-#define MANUAL_SHOW_OLED
 #include "tkjhat/sdk.h"
 #include "ringbuffer.h"
 
@@ -17,9 +16,6 @@
 void display_task(void *arg){
     QueueHandle_t *display_queue = (QueueHandle_t *)arg;
     display_data_t d;
-
-    uint8_t cx = 0;
-    uint8_t cy = 0;
 
     //work with 2 data structures per direction: morse array and letter ringbuffer tx and rx
     uint8_t ma_tx_len = 0;
@@ -43,6 +39,7 @@ void display_task(void *arg){
                 tx_letter_buf = (ring_buf_t){0};
                 if(xSemaphoreTake(i2c_mutex, portMAX_DELAY) == pdTRUE){
                     write_text_xy(0,  0*PIXELS_PER_LINE, "Sent! ");
+                    show_display();
                     xSemaphoreGive(i2c_mutex);
                 }
                 continue; // go back to loop start
@@ -50,7 +47,7 @@ void display_task(void *arg){
             //handle TX morse translation
             if (d.cmd == DISPLAY_CMD_SYMBOL_TX) {
                 if(d.symbol != ' '){
-                    if(ma_rx_len < MAX_MORSE_SIZE){
+                    if(ma_tx_len < MAX_MORSE_SIZE){
                         
                         morse_tx_array[ma_tx_len] = d.symbol;
                         morse_tx_array[ma_tx_len + 1] = '\0'; //always make sure string is null terminated

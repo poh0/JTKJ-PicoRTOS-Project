@@ -1,17 +1,20 @@
 #include "gesture.h"
 
 #include <stdlib.h>
+#include <stdio.h>
+#include <tusb.h>
 
 #include "imu.h"
 
+#define CDC_ITF_TX      1 //debug prints
 
-#define NO_MOVEMENT_THRESHOLD 40        //deg/s
-#define START_GESTURE_THRESHOLD 200     //deg/s
+#define NO_MOVEMENT_THRESHOLD 60        //deg/s
+#define START_GESTURE_THRESHOLD 150     //deg/s
 #define REVERSE_THRESHOLD 10            //deg/s
 #define GESTURE_TIMEOUT_THRESHOLD 500   //ms
 #define DELAY_BETWEEN_GESTURES 100      //ms
 #define REGISTER_SPACE_DELAY 500        //ms
-#define MIN_GESTURE_LENGTH_MS 100       //ms
+#define MIN_GESTURE_LENGTH_MS 50       //ms
 #define MIN_RETURN_ANGLE_THRESHOLD 25000//deg/s * ms (25 degrees of tolerance)
 #define TIME_BETWEEN_SAMPLES 10         //ms
 
@@ -49,13 +52,16 @@ void gesture_process_task(void *arg){
            
             int32_t gy = (int32_t)gd.y; //angular momentum is max +-2000 so fits in an int32, faster if no float arithmetic
 
-            //in case of stale packet (timestamp == 0), don't handle packet
-            if (cur_time <= last_measurement) continue;
+            //in case of stale packet (timestamp == 0 or smaller than current time), don't handle packet, also fixes integer rollover
+            if (cur_time <= last_measurement){
+                last_measurement = cur_time;
+                continue;
+            }
 
             //integrate before switch to avoid redundancy:
             //integrate movement:
             //add to total current angular velocity multiplied by delta time
-            int32_t dt = TIME_BETWEEN_SAMPLES;
+            int32_t dt = cur_time - last_measurement;
             int_angle += (int32_t)gy * dt;
 
             //handle the movement:
@@ -82,7 +88,7 @@ void gesture_process_task(void *arg){
                         dir = (gy > 0) ? RIGHT : LEFT; //right pos, left neg
                         
                         //integrate
-                        int32_t dt = TIME_BETWEEN_SAMPLES;
+                        int32_t dt = TIME_BETWEEN_SAMPLES; //first integration is always 10 ms, to avoid super high spike in integral value
                         int_angle = (int32_t)gy * dt; //set the total, dont add to total
 
                         //log time for timeout
@@ -97,7 +103,7 @@ void gesture_process_task(void *arg){
                     }
                     else {
                         //handle if movement is reversed:
-                        if ((dir == RIGHT && gy < -REVERSE_THRESHOLD) || (dir == LEFT && gy > REVERSE_THRESHOLD)) {
+                        if ((dir == RIGHT && gy <= -REVERSE_THRESHOLD) || (dir == LEFT && gy >= REVERSE_THRESHOLD)) {
                             gesture_state = STATE_MOVING_IN;
                             gesture_timeout = cur_time;
                         }
@@ -111,10 +117,11 @@ void gesture_process_task(void *arg){
                     }
 
                     //handle if movement is stopped: gesture is completed
-                    //only advance here, if 1. movement is under the no movement threshold, 
-                    //2. integrated angle is within MIN_RETURN_ANGLE_THRESHOLD/1000 degrees of starting angle
+                    //only advance here, if:
+                    //1. movement is under the no movement threshold, 
+                    //2. integrated angle is within MIN_RETURN_ANGLE_THRESHOLD deg/s*ms of starting angle
                     //3. gesture has taken more than MIN_GESTURE_LENGTH_MS ms
-                    else if (abs(gy) < NO_MOVEMENT_THRESHOLD && abs(int_angle) <= MIN_RETURN_ANGLE_THRESHOLD && cur_time - gesture_start_time > MIN_GESTURE_LENGTH_MS){
+                    else if (abs(gy) < NO_MOVEMENT_THRESHOLD && abs(int_angle) <= MIN_RETURN_ANGLE_THRESHOLD && cur_time - gesture_start_time >= MIN_GESTURE_LENGTH_MS){
                         last_gest = dir;
                         last_gesture_logged = cur_time;
                         gesture_state = STATE_MOVING_IDLE;

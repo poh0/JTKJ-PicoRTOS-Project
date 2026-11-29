@@ -25,7 +25,7 @@
 #define DEFAULT_STACK_SIZE 1024
 #define CDC_ITF_TX      1
 #define MORSE_BUFFER_SIZE 128
-#define DEBOUNCE_MS 30
+#define DEBOUNCE_MS 100
 
 typedef enum {
     SOUND_DOT = 0,
@@ -176,7 +176,6 @@ static void morse_task(void *arg) {
                 display_data_t dp = { DISPLAY_CMD_RESET };
                 xQueueSend(display_queue, &dp, 0);
 
-                stop_imu();
                 program_state = STATE_IDLE;
                 break;
 
@@ -184,7 +183,6 @@ static void morse_task(void *arg) {
                 if (btn_pressed) {
                     xQueueReset(imu_queue);
                     xQueueReset(gesture_queue);
-                    start_imu();
                     program_state = STATE_RECORDING;
                 }
                 else {
@@ -267,11 +265,46 @@ int main() {
 
     init_red_led();
 
-    init_ICM42670();
+    sleep_ms(50);
+
+    if(init_ICM42670() == -2){
+        toggle_red_led();
+    }
+
+    sleep_ms(50);
+
     start_imu();
+    
+    sleep_ms(50);
 
     init_display();
     clear_display();
+    show_display();
+
+    sleep_ms(50);
+
+    // 1. Scan all I2C devices (expect 10=VEML, 3C=OLED, 40=HDC, 68 or 69=IMU)
+    char line1[32] = "I2C:";
+    for (uint8_t addr = 0x08; addr < 0x78; addr++) {
+        uint8_t dummy;
+        if (i2c_read_blocking(i2c_default, addr, &dummy, 1, false) >= 0) {
+            char tmp[6];
+            snprintf(tmp, sizeof(tmp), " %02X", addr);
+            strncat(line1, tmp, sizeof(line1) - strlen(line1) - 1);
+        }
+    }
+    // 2. Directly read WHO_AM_I (expect 0x67) at both 0x68 and 0x69
+    uint8_t reg = ICM42670_REG_WHO_AM_I, who68 = 0, who69 = 0;
+    bool ok68 = i2c_write_blocking(i2c_default, 0x68, &reg, 1, true) == 1 &&
+                i2c_read_blocking(i2c_default, 0x68, &who68, 1, false) == 1;
+    bool ok69 = i2c_write_blocking(i2c_default, 0x69, &reg, 1, true) == 1 &&
+                i2c_read_blocking(i2c_default, 0x69, &who69, 1, false) == 1;
+    char line2[32];
+    snprintf(line2, sizeof(line2), "68:%02X 69:%02X", ok68 ? who68 : 0, ok69 ? who69 : 0);
+    write_text_xy(0, 0, line1);
+    write_text_xy(0, 16, line2);
+    show_display();
+    //while (1) { sleep_ms(1000); }
 
     i2c_mutex = xSemaphoreCreateMutex();
     configASSERT(i2c_mutex != NULL);

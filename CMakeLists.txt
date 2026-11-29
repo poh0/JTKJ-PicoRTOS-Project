@@ -43,6 +43,8 @@ project(${APP_NAME} C CXX ASM)
 # Initialise the Raspberry Pi Pico SDK
 pico_sdk_init()
 
+add_compile_definitions(MANUAL_SHOW_OLED)
+
 # =================================================================================================
 
 # DO NOT EDIT: Configure FreeRTOS =================================================================
