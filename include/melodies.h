@@ -1,3 +1,4 @@
+#pragma once
 #include "tkjhat/buzzer.h"
 
 //sound of morse characters
