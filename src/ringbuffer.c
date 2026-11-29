@@ -1,4 +1,5 @@
 #include "ringbuffer.h"
+#include <string.h>
 //functions by gemini, prompt create a ready to use ringbuffer data structure that has a function that returns a null terminated string
 
 void rb_push(ring_buf_t *rb, char c) {

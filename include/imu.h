@@ -2,9 +2,6 @@
 
 #include <inttypes.h>
 
-// tänne IMUa koskevat määritelmät, funktiot ym,
-// jotka halutaan, että näkyy ulospäin.
-
 typedef struct {
     float x;
     float y;
@@ -23,7 +20,6 @@ typedef struct {
     uint32_t timestamp;
 } imu_data_t;
 
-void init_imu(void);
 void start_imu(void);
 void stop_imu(void);
 void imu_read_raw(imu_data_t *data_out);

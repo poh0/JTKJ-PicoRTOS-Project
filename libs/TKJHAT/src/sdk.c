@@ -343,10 +343,11 @@ int get_microphone_samples(int16_t* buffer, size_t samples) {
     // Clear the display
     ssd1306_clear(&disp);
 }
-
-void show_display() {
+#ifdef MANUAL_SHOW_OLED
+void show_display(void) {
     ssd1306_show(&disp);
 }
+#endif
 
 void write_text_xy(int16_t x0, int16_t y0, const char *text) {
     if (!text) return;
@@ -438,7 +439,9 @@ void draw_circle(int16_t x0, int16_t y0, int16_t r, bool fill) {
         return;
     if (r == 0) { 
         putp(x0, y0); 
-        ssd1306_show(&disp); 
+#ifndef MANUAL_SHOW_OLED
+        ssd1306_show(&disp);
+#endif 
         return; 
     }
 
@@ -478,7 +481,9 @@ void draw_circle(int16_t x0, int16_t y0, int16_t r, bool fill) {
             putp((int16_t)(x0 - y), (int16_t)(y0 - x));
         }
     }
-    ssd1306_show(&disp);  // remove if batching multiple draws
+#ifndef MANUAL_SHOW_OLED
+    ssd1306_show(&disp);
+#endif  // remove if batching multiple draws
 }
 
  void draw_line(int16_t x0, int16_t y0, int16_t x1, int16_t y1) {
@@ -486,7 +491,9 @@ void draw_circle(int16_t x0, int16_t y0, int16_t r, bool fill) {
     ssd1306_draw_line(&disp, x0, y0, x1, y1);
 
     // Update the display
+#ifndef MANUAL_SHOW_OLED
     ssd1306_show(&disp);
+#endif
 }
 
  void draw_square(uint32_t x, uint32_t y, uint32_t w, uint32_t h, bool fill) {
@@ -497,7 +504,9 @@ void draw_circle(int16_t x0, int16_t y0, int16_t r, bool fill) {
         ssd1306_draw_empty_square(&disp, x, y, w, h);
 
     // Update the display
+#ifndef MANUAL_SHOW_OLED
     ssd1306_show(&disp);
+#endif
 }
 
 void clear_display() {

@@ -65,29 +65,30 @@ void tud_cdc_rx_cb(uint8_t itf) {
         for (uint32_t i = 0; i < rx_len; i++) {
             char c = rx_buf[i];
 
+            //handle if recieving character is a dot or a line
             if (c == '.' || c == '-') {
                 if (rx_msg_done) {
                     display_data_t rst = { DISPLAY_CMD_RESET_RX, 0 };
                     xQueueSend(display_queue, &rst, 0);
                     rx_msg_done = false;
-                    rx_space_count = 0;
-                } else if (rx_space_count >= 2) {
+                } 
+                else if (rx_space_count >= 2) {
                     display_data_t ws = { DISPLAY_CMD_WORD_SPACE_RX, 0 };
                     xQueueSend(display_queue, &ws, 0);
-                    rx_space_count = 0;
-                } else {
-                    rx_space_count = 0;
                 }
+                rx_space_count = 0;
 
                 display_data_t dp = { DISPLAY_CMD_SYMBOL_RX, c };
                 xQueueSend(display_queue, &dp, 0);
 
-                // if we are recording, do not play any sounds.
+                // if we are recording, do not queue any sounds.
                 if (program_state != STATE_RECORDING) {
                     sound_event_t snd = (c == '.') ? SOUND_DOT : SOUND_DASH;
                     xQueueSend(sound_queue, &snd, 0);
                 }
-            } else if (c == ' ') {
+            } 
+            //handle if recieving character is a space
+            else if (c == ' ') {
                 if (!rx_msg_done) {
                     if (rx_space_count == 0) {
                         display_data_t ce = { DISPLAY_CMD_CHAR_END_RX, 0 };
@@ -97,7 +98,9 @@ void tud_cdc_rx_cb(uint8_t itf) {
                         rx_space_count++;
                     }
                 }
-            } else if (c == '\n') {
+            } 
+            //handle is recieving character is end symbol
+            else if (c == '\n') {
                 display_data_t end = { DISPLAY_CMD_END_RX, 0 };
                 xQueueSend(display_queue, &end, 0);
                 rx_space_count = 0;
@@ -107,7 +110,7 @@ void tud_cdc_rx_cb(uint8_t itf) {
     }
 }
 
-// Runs 30ms after LAST bounce
+// Runs DEBOUNCE_MS after LAST bounce
 static void btn_timer_cb(TimerHandle_t xTimer) {
     (void)xTimer;
     btn_pressed = gpio_get(SW1_PIN);
@@ -197,13 +200,6 @@ static void morse_task(void *arg) {
                     display_data_t dp = { DISPLAY_CMD_RESET_TX, 0 };
                     xQueueSend(display_queue, &dp, 0);
                 }
-                
-                // state_sending is only entered from previous state_recording,
-                // so we reset everything here, to be ready for next recording
-                
-                // reset gestures so that leftovers don't appear next time we start recording
-                // (which might be the case if state changed while a gesture was being processed)
-                xQueueReset(gesture_queue);
 
                 index = 0;
                 buf[0] = '\0';
@@ -213,8 +209,10 @@ static void morse_task(void *arg) {
 
             default:
                 if (btn_pressed) {
+                    //when button pressed, reset queues to make sure there are no leftovers from previous messages/gestures (except display que)
                     xQueueReset(imu_queue);
                     xQueueReset(gesture_queue);
+                    xQueueReset(sound_queue);
                     program_state = STATE_RECORDING;
                 }
                 else {
@@ -336,7 +334,7 @@ int main() {
                 &hImuTask);                   // (en) A handle to control the execution of this task
 
     if(result != pdPASS) return 0;
-    
+    // no auto reload
     static gesture_task_config_t gesture_cfg;
     gesture_cfg.imu_queue     = imu_queue;
     gesture_cfg.gesture_queue = gesture_queue;
@@ -347,7 +345,7 @@ int main() {
     result = xTaskCreate(display_task, "display", DEFAULT_STACK_SIZE, &display_queue, 2, &hDisplayTask);
     if (result != pdPASS) return 0;
 
-    result = xTaskCreate(buzzer_task, "buzzer", 1024, NULL, 2, &hBuzzerTask);
+    result = xTaskCreate(buzzer_task, "buzzer", DEFAULT_STACK_SIZE, NULL, 2, &hBuzzerTask);
     if (result != pdPASS) return 0;
 
     result = xTaskCreate(morse_task, "morse_task", DEFAULT_STACK_SIZE, NULL, 2, &hMorseTask);

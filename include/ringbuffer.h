@@ -2,7 +2,6 @@
 //helper data structure for displaying recieved characters
 #pragma once
 #include <stddef.h>
-#include <string.h>
 
 #define BUF_SIZE 21
 

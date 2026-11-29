@@ -5,7 +5,6 @@
 #include <pico/stdlib.h>
 
 #include <FreeRTOS.h>
-#include <queue.h>
 #include <task.h>
 
 #include "tkjhat/sdk.h"
@@ -82,9 +81,9 @@ static void buzzer_task(void *arg) {
         printf("Starting melody again and stopping early after 1 second...\n");
         buzzer_play_melody(demo_melody, melody_len);
         vTaskDelay(pdMS_TO_TICKS(1000));
-        printf("Still playing before stop: %s\n", buzzer_is_playing() ? "yes" : "no");
+        printf("Playing before stop: %s\n", buzzer_is_playing() ? "yes" : "no");
         buzzer_stop();
-        printf("Buzzer stopped (playing=%s).\n", buzzer_is_playing() ? "yes" : "no");
+        printf("Playing after stop: %s\n", buzzer_is_playing() ? "yes" : "no");
 
         vTaskDelay(pdMS_TO_TICKS(2500));
     }
